@@ -1,0 +1,7 @@
+{
+  "name": "System-Audio DAW Pro",
+  "description": "Next-generation 6-modal neural digital audio workstation, AI stem generator, granular void synthesizer, zero-latency modulation matrix, and decentralized sync ecosystem.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
+
