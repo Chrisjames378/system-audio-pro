@@ -26,6 +26,7 @@ import { GranularVoid } from './components/GranularVoid';
 import { NebulHostSync } from './components/NebulHostSync';
 import { CppBridge } from './components/CppBridge';
 import { MidiModal } from './components/MidiModal';
+import { Analytics } from '@vercel/analytics/react';
 
 export default function App() {
   const [currentView, setCurrentView] = useState<ModalView>('daw');
@@ -386,7 +387,7 @@ export default function App() {
           {toastMessage}
         </div>
       )}
+      <Analytics />
     </div>
   );
 }
-
