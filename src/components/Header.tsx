@@ -18,7 +18,10 @@ import {
   Radio, 
   Flame,
   Download,
-  Circle
+  Circle,
+  Film,
+  Disc,
+  Keyboard
 } from 'lucide-react';
 
 interface HeaderProps {
@@ -89,6 +92,7 @@ export const Header: React.FC<HeaderProps> = ({
 
   const navItems: Array<{ id: ModalView; label: string; icon: React.ReactNode; badge?: string; color: string }> = [
     { id: 'daw', label: 'DAW Timeline', icon: <Sliders className="w-4 h-4" />, color: 'text-cyan-400', badge: '32-BAR' },
+    { id: 'pro-tools-studio', label: 'Pro Tools Studio', icon: <Film className="w-4 h-4" />, color: 'text-purple-400', badge: '100+ CH/SMPTE' },
     { id: 'neural-generator', label: 'Neural Generator', icon: <Sparkles className="w-4 h-4" />, color: 'text-amber-400', badge: 'HEARTMULA' },
     { id: 'modulation-matrix', label: 'Modulation Matrix', icon: <Network className="w-4 h-4" />, color: 'text-purple-400', badge: 'ZERO-LATENCY' },
     { id: 'granular-void', label: 'Granular Void', icon: <Radio className="w-4 h-4" />, color: 'text-emerald-400', badge: 'PARTICLE SYNTH' },

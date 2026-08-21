@@ -1,10 +1,68 @@
 export type ModalView = 
   | 'daw' 
+  | 'pro-tools-studio'
   | 'neural-generator' 
   | 'modulation-matrix' 
   | 'granular-void' 
   | 'nebulhost-sync' 
   | 'cpp-bridge';
+
+export type ProToolsEditMode = 'SHUFFLE' | 'SLIP' | 'SPOT' | 'GRID';
+export type ProToolsEditTool = 'ZOOM' | 'TRIM' | 'SELECTOR' | 'GRABBER' | 'SCRUB' | 'SMART';
+export type SmpteFrameRate = '24fps' | '25fps' | '29.97df' | '30fps';
+
+export interface MultitrackChannel {
+  channelIndex: number; // 1 to 128
+  name: string;
+  category: 'dialogue' | 'foley' | 'sfx' | 'score' | 'live-mic' | 'drum' | 'guitar' | 'vocal' | 'synth' | 'ambience' | 'bus';
+  inputPort: string;
+  armed: boolean;
+  inputMonitoring: boolean;
+  solo: boolean;
+  mute: boolean;
+  volumeDb: number; // -Infinity to +12dB (0dB default)
+  pan: number; // -100 to +100
+  phaseInvert: boolean;
+  clipGainDb: number; // -30 to +30dB
+  peakLevel: number; // 0 to 1
+  rmsLevel: number; // 0 to 1
+  preampType: 'Neve-1073' | 'SSL-4000E' | 'API-512C' | 'Tube-VT737' | 'Direct-Clean';
+  preampDrive: number; // 0 to 10
+  sendBusses: {
+    reverb: number;
+    delay: number;
+    submix: string;
+  };
+}
+
+export interface FilmCueMarker {
+  id: string;
+  timecode: string; // e.g. "01:00:14:12"
+  frame: number;
+  label: string;
+  type: 'dialogue' | 'hit-point' | 'foley' | 'music-cue' | 'scene-change' | 'adr';
+  color: string;
+  notes?: string;
+}
+
+export interface LoudnessTelemetry {
+  integratedLufs: number;
+  shortTermLufs: number;
+  momentaryLufs: number;
+  truePeakDb: number;
+  loudnessRangeLu: number;
+  complianceStandard: 'EBU-R128' | 'Netflix-27' | 'ATSC-A85' | 'Streaming-14';
+  isCompliant: boolean;
+}
+
+export interface AtmosBed3DPosition {
+  x: number; // -1 (Left) to +1 (Right)
+  y: number; // -1 (Rear) to +1 (Front)
+  z: number; // 0 (Floor) to +1 (Ceiling height)
+  divergence: number; // 0 to 1
+  binauralDistance: number;
+}
+
 
 export interface StemTrack {
   id: string;

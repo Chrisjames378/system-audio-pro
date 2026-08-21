@@ -19,6 +19,7 @@ import { webMidiManager } from './audio/midiManager';
 
 import { Header } from './components/Header';
 import { DawTimeline } from './components/DawTimeline';
+import { ProToolsStudioSuite } from './components/ProToolsStudioSuite';
 import { NeuralGenerator } from './components/NeuralGenerator';
 import { ModulationMatrix } from './components/ModulationMatrix';
 import { GranularVoid } from './components/GranularVoid';
@@ -328,6 +329,17 @@ export default function App() {
             isTempoAutoEnabled={isTempoAutoEnabled}
             onUpdateTempoAutomation={handleUpdateTempoAutomation}
             onToggleTempoAutomation={handleToggleTempoAutomation}
+          />
+        )}
+
+        {currentView === 'pro-tools-studio' && (
+          <ProToolsStudioSuite
+            tracks={tracks}
+            onUpdateTracks={setTracks}
+            isPlaying={isPlaying}
+            bpm={bpm}
+            currentStep={currentStep}
+            currentBar={currentBar}
           />
         )}
 
