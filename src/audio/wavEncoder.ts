@@ -17,10 +17,25 @@ export class WavExporter {
     tracks: StemTrack[], 
     bpm: number = 138, 
     totalBars: number = 2,
-    sampleRate: number = 44100
+    sampleRate: number = 44100,
+    tempoAutomation?: number[]
   ): Promise<Blob> {
-    const secondsPerBeat = 60.0 / bpm;
-    const totalDurationSeconds = (4 * totalBars * secondsPerBeat) + 0.5; // with reverb tail
+    const stepsTotal = totalBars * 16;
+
+    // Calculate step start times considering potential tempo automation
+    const stepTimes: number[] = [];
+    let currentTime = 0;
+    for (let s = 0; s < stepsTotal; s++) {
+      stepTimes.push(currentTime);
+      const stepBpm = (tempoAutomation && tempoAutomation.length > 0 && tempoAutomation[s % tempoAutomation.length])
+        ? tempoAutomation[s % tempoAutomation.length]
+        : bpm;
+      const secondsPerBeat = 60.0 / stepBpm;
+      const secondsPer16th = secondsPerBeat / 4.0;
+      currentTime += secondsPer16th;
+    }
+
+    const totalDurationSeconds = currentTime + 0.8; // with reverb tail
     const totalSamples = Math.ceil(totalDurationSeconds * sampleRate);
 
     // Create Offline Context
@@ -38,9 +53,6 @@ export class WavExporter {
     reverbGain.gain.value = 0.35;
     reverbNode.connect(reverbGain);
     reverbGain.connect(masterGain);
-
-    const secondsPer16th = secondsPerBeat / 4.0;
-    const stepsTotal = totalBars * 16;
 
     // Synthesize each stem track
     tracks.forEach((track, trackIdx) => {
@@ -69,8 +81,14 @@ export class WavExporter {
         const stepInPattern = step % pattern.length;
         if (!pattern[stepInPattern]) continue;
 
-        const startTime = step * secondsPer16th;
+        const startTime = stepTimes[step];
         const semitone = pitches[stepInPattern] || 0;
+
+        // Apply volume automation if present
+        if (track.volumeAutomation && track.volumeAutomation.length > 0) {
+          const autoMult = track.volumeAutomation[step % track.volumeAutomation.length];
+          trackGain.gain.setValueAtTime(track.volume * autoMult, startTime);
+        }
 
         if (track.category === 'kick') {
           this.renderKick(offlineCtx, trackGain, startTime);
@@ -320,8 +338,9 @@ export class WavExporter {
 export async function renderOfflineWav(
   tracks: StemTrack[], 
   bpm: number = 138, 
-  totalBars: number = 2
+  totalBars: number = 2,
+  tempoAutomation?: number[]
 ): Promise<Blob> {
-  return WavExporter.renderSessionToWav(tracks, bpm, totalBars);
+  return WavExporter.renderSessionToWav(tracks, bpm, totalBars, 44100, tempoAutomation);
 }
 

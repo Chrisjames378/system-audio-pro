@@ -22,6 +22,8 @@ export class SystemAudioEngine {
   // Transport & Clock
   public isPlaying: boolean = false;
   public bpm: number = 138;
+  public tempoAutomation: number[] | null = null; // 32-step tempo curve in BPM
+  public tempoAutomationEnabled: boolean = false;
   public currentStep: number = 0; // 0 - 31
   public currentBar: number = 1; // 1 - 32
   public loopEnabled: boolean = true;
@@ -31,7 +33,7 @@ export class SystemAudioEngine {
   private scheduleAheadSec: number = 0.1;
 
   // Listeners
-  public onStepChange: ((step: number, bar: number) => void) | null = null;
+  public onStepChange: ((step: number, bar: number, currentBpm?: number) => void) | null = null;
   public onPlayStateChange: ((isPlaying: boolean) => void) | null = null;
 
   // Granular Engine State
@@ -219,10 +221,15 @@ export class SystemAudioEngine {
   }
 
   public setBpm(newBpm: number) {
-    this.bpm = Math.max(60, Math.min(220, newBpm));
+    this.bpm = Math.max(40, Math.min(300, newBpm));
     if (this.delayNode && this.ctx) {
       this.delayNode.delayTime.setValueAtTime((60 / this.bpm) * 0.75, this.ctx.currentTime);
     }
+  }
+
+  public setTempoAutomation(automation: number[] | null, enabled: boolean = true) {
+    this.tempoAutomation = automation ? [...automation] : null;
+    this.tempoAutomationEnabled = enabled;
   }
 
   // Real-time voice triggering
@@ -464,18 +471,31 @@ export class SystemAudioEngine {
     });
 
     if (this.onStepChange) {
-      // Broadcast current step to UI
+      // Calculate effective step tempo
+      const effectiveStepBpm = (this.tempoAutomationEnabled && this.tempoAutomation && this.tempoAutomation[step % this.tempoAutomation.length])
+        ? this.tempoAutomation[step % this.tempoAutomation.length]
+        : this.bpm;
+
+      // Broadcast current step & dynamic tempo to UI
       const delayMs = Math.max(0, (time - this.ctx!.currentTime) * 1000);
       window.setTimeout(() => {
         if (this.isPlaying && this.onStepChange) {
-          this.onStepChange(step, bar);
+          this.onStepChange(step, bar, effectiveStepBpm);
         }
       }, delayMs);
     }
   }
 
   private advanceStep() {
-    const secondsPerBeat = 60.0 / this.bpm;
+    let effectiveBpm = this.bpm;
+    if (this.tempoAutomationEnabled && this.tempoAutomation && this.tempoAutomation.length > 0) {
+      const stepBpm = this.tempoAutomation[this.currentStep % this.tempoAutomation.length];
+      if (typeof stepBpm === 'number' && stepBpm >= 40 && stepBpm <= 300) {
+        effectiveBpm = stepBpm;
+      }
+    }
+
+    const secondsPerBeat = 60.0 / effectiveBpm;
     const secondsPer16th = secondsPerBeat / 4.0; // 16th notes
     this.nextStepTime += secondsPer16th;
 

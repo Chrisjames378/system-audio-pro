@@ -35,6 +35,9 @@ export default function App() {
 
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [bpm, setBpm] = useState<number>(138);
+  const [liveBpm, setLiveBpm] = useState<number>(138);
+  const [tempoAutomation, setTempoAutomation] = useState<number[]>(() => Array(32).fill(138));
+  const [isTempoAutoEnabled, setIsTempoAutoEnabled] = useState<boolean>(false);
   const [currentStep, setCurrentStep] = useState<number>(0);
   const [currentBar, setCurrentBar] = useState<number>(1);
   const [masterVolume, setMasterVolume] = useState<number>(0.85);
@@ -121,9 +124,12 @@ export default function App() {
 
   // Sync Engine callbacks
   useEffect(() => {
-    audioEngine.onStepChange = (step, bar) => {
+    audioEngine.onStepChange = (step, bar, currentStepBpm) => {
       setCurrentStep(step);
       setCurrentBar(bar);
+      if (currentStepBpm) {
+        setLiveBpm(currentStepBpm);
+      }
     };
 
     audioEngine.onPlayStateChange = (playing) => {
@@ -141,6 +147,7 @@ export default function App() {
     audioEngine.setupTrackRouting(tracks);
     audioEngine.setMasterVolume(masterVolume);
     audioEngine.setBpm(bpm);
+    audioEngine.setTempoAutomation(tempoAutomation, isTempoAutoEnabled);
     setIsEngineOnline(true);
     showToast('DSP Audio Engine initialized at 44.1 kHz');
   };
@@ -154,6 +161,7 @@ export default function App() {
       setIsPlaying(false);
     } else {
       audioEngine.setupTrackRouting(tracks);
+      audioEngine.setTempoAutomation(tempoAutomation, isTempoAutoEnabled);
       await audioEngine.play(tracks);
       setIsPlaying(true);
     }
@@ -164,11 +172,31 @@ export default function App() {
     setIsPlaying(false);
     setCurrentStep(0);
     setCurrentBar(1);
+    setLiveBpm(bpm);
   };
 
   const handleBpmChange = (newBpm: number) => {
     setBpm(newBpm);
     audioEngine.setBpm(newBpm);
+    if (!isTempoAutoEnabled) {
+      const flat = Array(32).fill(newBpm);
+      setTempoAutomation(flat);
+      setLiveBpm(newBpm);
+      audioEngine.setTempoAutomation(flat, false);
+    }
+  };
+
+  const handleUpdateTempoAutomation = (newPoints: number[]) => {
+    setTempoAutomation(newPoints);
+    audioEngine.setTempoAutomation(newPoints, isTempoAutoEnabled);
+  };
+
+  const handleToggleTempoAutomation = (enabled: boolean) => {
+    setIsTempoAutoEnabled(enabled);
+    audioEngine.setTempoAutomation(tempoAutomation, enabled);
+    if (!enabled) {
+      setLiveBpm(bpm);
+    }
   };
 
   const handleMasterVolumeChange = (vol: number) => {
@@ -182,6 +210,7 @@ export default function App() {
       project: "Cyber_Hypnotic_Techno_138bpm",
       bpm,
       stems: tracks,
+      tempoAutomation: isTempoAutoEnabled ? tempoAutomation : undefined,
       modulationRoutes: routes,
       timestamp: new Date().toISOString(),
       checksumSha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -202,14 +231,19 @@ export default function App() {
   const handleExportWav = async () => {
     showToast('Rendering 16-bar Studio WAV offline bounce...');
     try {
-      const wavBlob = await renderOfflineWav(tracks, bpm, 16);
+      const wavBlob = await renderOfflineWav(
+        tracks, 
+        bpm, 
+        16, 
+        isTempoAutoEnabled ? tempoAutomation : undefined
+      );
       const url = URL.createObjectURL(wavBlob);
       const a = document.createElement('a');
       a.href = url;
       a.download = `System_Audio_Master_${bpm}BPM.wav`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast('Downloaded Master WAV: System_Audio_Master_138BPM.wav');
+      showToast(`Downloaded Master WAV: System_Audio_Master_${bpm}BPM.wav`);
     } catch (err) {
       console.error('[WAV Export Error]', err);
       showToast('WAV render failed: ' + (err as any).message);
@@ -289,6 +323,11 @@ export default function App() {
             currentStep={currentStep}
             currentBar={currentBar}
             bpm={bpm}
+            currentLiveBpm={liveBpm}
+            tempoAutomation={tempoAutomation}
+            isTempoAutoEnabled={isTempoAutoEnabled}
+            onUpdateTempoAutomation={handleUpdateTempoAutomation}
+            onToggleTempoAutomation={handleToggleTempoAutomation}
           />
         )}
 

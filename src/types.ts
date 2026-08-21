@@ -31,6 +31,13 @@ export interface StemTrack {
   };
 }
 
+export interface TempoAutomationConfig {
+  enabled: boolean;
+  minBpm: number;
+  maxBpm: number;
+  points: number[]; // 32-step array of BPM values for each 16th note
+}
+
 export interface LoopbackRecordingClip {
   id: string;
   title: string;

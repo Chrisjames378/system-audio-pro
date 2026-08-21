@@ -3,6 +3,7 @@ import { StemTrack } from '../types';
 import { audioEngine } from '../audio/engine';
 import { AudioVisualizer } from './AudioVisualizer';
 import { TrackAutomationCanvas } from './TrackAutomationCanvas';
+import { TempoAutomationCanvas } from './TempoAutomationCanvas';
 import { 
   Volume2, 
   VolumeX, 
@@ -17,7 +18,9 @@ import {
   ChevronRight,
   ChevronLeft,
   Waves,
-  LineChart
+  LineChart,
+  Gauge,
+  Power
 } from 'lucide-react';
 
 interface DawTimelineProps {
@@ -27,6 +30,11 @@ interface DawTimelineProps {
   currentStep: number;
   currentBar: number;
   bpm: number;
+  currentLiveBpm?: number;
+  tempoAutomation?: number[];
+  isTempoAutoEnabled?: boolean;
+  onUpdateTempoAutomation?: (newPoints: number[]) => void;
+  onToggleTempoAutomation?: (enabled: boolean) => void;
 }
 
 export const DawTimeline: React.FC<DawTimelineProps> = ({
@@ -36,13 +44,44 @@ export const DawTimeline: React.FC<DawTimelineProps> = ({
   currentStep,
   currentBar,
   bpm,
+  currentLiveBpm,
+  tempoAutomation: propTempoAutomation,
+  isTempoAutoEnabled: propTempoEnabled,
+  onUpdateTempoAutomation,
+  onToggleTempoAutomation,
 }) => {
   const [selectedTrackId, setSelectedTrackId] = useState<string>('track-2');
   const [activePage, setActivePage] = useState<number>(0); // 0 = steps 0-15 (Bar 1), 1 = steps 16-31 (Bar 2)
-  const [timelineViewMode, setTimelineViewMode] = useState<'pattern' | 'automation' | 'split'>('split');
+  const [timelineViewMode, setTimelineViewMode] = useState<'pattern' | 'automation' | 'tempo' | 'split'>('split');
+  const [isTempoLaneOpen, setIsTempoLaneOpen] = useState<boolean>(true);
+  const [localTempoAutomation, setLocalTempoAutomation] = useState<number[]>(() => 
+    propTempoAutomation && propTempoAutomation.length === 32 ? propTempoAutomation : Array(32).fill(bpm)
+  );
+  const [localTempoEnabled, setLocalTempoEnabled] = useState<boolean>(propTempoEnabled ?? false);
   const [expandedAutomations, setExpandedAutomations] = useState<Record<string, boolean>>({
     'track-2': true, // Bass track open by default
   });
+
+  const activeTempoPoints = propTempoAutomation ?? localTempoAutomation;
+  const isTempoActive = propTempoEnabled ?? localTempoEnabled;
+
+  const handleUpdateTempoCurve = (newPoints: number[]) => {
+    setLocalTempoAutomation(newPoints);
+    if (onUpdateTempoAutomation) {
+      onUpdateTempoAutomation(newPoints);
+    } else {
+      audioEngine.setTempoAutomation(newPoints, isTempoActive);
+    }
+  };
+
+  const handleToggleTempoActive = (enabled: boolean) => {
+    setLocalTempoEnabled(enabled);
+    if (onToggleTempoAutomation) {
+      onToggleTempoAutomation(enabled);
+    } else {
+      audioEngine.setTempoAutomation(activeTempoPoints, enabled);
+    }
+  };
 
   const selectedTrack = tracks.find((t) => t.id === selectedTrackId) || tracks[0];
 
@@ -226,7 +265,7 @@ export const DawTimeline: React.FC<DawTimelineProps> = ({
               </div>
             </div>
 
-            {/* View Mode: Pattern / Automation / Split */}
+            {/* View Mode: Pattern / Automation / Tempo / Split */}
             <div className="flex items-center gap-1.5 bg-[#05070a] p-1 rounded-lg border border-[#1a2333]">
               <button
                 onClick={() => setTimelineViewMode('pattern')}
@@ -242,7 +281,15 @@ export const DawTimeline: React.FC<DawTimelineProps> = ({
                   timelineViewMode === 'automation' ? 'bg-cyan-500 text-black shadow-md' : 'text-slate-500 hover:text-slate-300'
                 }`}
               >
-                AUTOMATION
+                TRACK AUTO
+              </button>
+              <button
+                onClick={() => setTimelineViewMode('tempo')}
+                className={`px-2.5 py-1 rounded text-xs font-mono font-bold transition ${
+                  timelineViewMode === 'tempo' ? 'bg-amber-500 text-black shadow-md' : 'text-slate-500 hover:text-slate-300'
+                }`}
+              >
+                TEMPO LANE
               </button>
               <button
                 onClick={() => setTimelineViewMode('split')}
@@ -250,12 +297,31 @@ export const DawTimeline: React.FC<DawTimelineProps> = ({
                   timelineViewMode === 'split' ? 'bg-purple-950 text-purple-300 border border-purple-600/50' : 'text-slate-500 hover:text-slate-300'
                 }`}
               >
-                SPLIT VIEW
+                SPLIT ALL
               </button>
             </div>
+
+            {/* Quick Toggle for Tempo Lane */}
+            <button
+              onClick={() => setIsTempoLaneOpen(!isTempoLaneOpen)}
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-mono font-bold transition border ${
+                isTempoLaneOpen
+                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/50'
+                  : 'bg-[#05070a] text-slate-400 border-[#1a2333] hover:text-white'
+              }`}
+              title="Toggle Master Tempo Automation Lane"
+            >
+              <Gauge className="w-3.5 h-3.5 text-amber-400" />
+              <span>TEMPO LANE</span>
+              <span className={`w-1.5 h-1.5 rounded-full ${isTempoActive ? 'bg-amber-400 animate-ping' : 'bg-slate-600'}`} />
+            </button>
           </div>
 
           <div className="flex items-center gap-4 text-xs font-mono">
+            <div className="flex items-center gap-1.5 text-slate-400">
+              <span className="w-2.5 h-2.5 rounded bg-amber-400" />
+              <span>Tempo Curve</span>
+            </div>
             <div className="flex items-center gap-1.5 text-slate-400">
               <span className="w-2.5 h-2.5 rounded bg-cyan-400" />
               <span>Downbeat</span>
@@ -266,6 +332,23 @@ export const DawTimeline: React.FC<DawTimelineProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Master Tempo Automation Lane */}
+        {(isTempoLaneOpen || timelineViewMode === 'tempo' || timelineViewMode === 'split') && (
+          <div className="pt-1 pb-2">
+            <TempoAutomationCanvas
+              baseBpm={bpm}
+              tempoAutomation={activeTempoPoints}
+              isEnabled={isTempoActive}
+              activePage={activePage}
+              currentStep={currentStep}
+              currentLiveBpm={currentLiveBpm}
+              isPlaying={isPlaying}
+              onUpdateTempoAutomation={handleUpdateTempoCurve}
+              onToggleEnabled={handleToggleTempoActive}
+            />
+          </div>
+        )}
 
         {/* Multi-Track Lanes */}
         <div className="space-y-3">
