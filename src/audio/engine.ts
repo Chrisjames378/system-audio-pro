@@ -445,6 +445,17 @@ export class SystemAudioEngine {
       if (track.mute) return;
       if (hasSolo && !track.solo) return;
 
+      // Apply dynamic volume automation if present
+      if (track.volumeAutomation && track.volumeAutomation.length > 0) {
+        const autoMult = track.volumeAutomation[step % track.volumeAutomation.length];
+        const gainNode = this.trackGains.get(track.id);
+        if (gainNode && this.ctx) {
+          const targetGain = Math.max(0, Math.min(1.2, track.volume * autoMult));
+          gainNode.gain.cancelScheduledValues(time);
+          gainNode.gain.setTargetAtTime(targetGain, time, 0.015);
+        }
+      }
+
       const patternIndex = step % (track.pattern.length || 16);
       if (track.pattern[patternIndex]) {
         const pitch = track.pitchPattern ? track.pitchPattern[patternIndex] || 0 : 0;
@@ -632,9 +643,28 @@ export class SystemAudioEngine {
     });
   }
 
+  private mediaStreamDest: MediaStreamAudioDestinationNode | null = null;
+
   // Analyser Data & Configuration
   public getAnalyserNode(): AnalyserNode | null {
     return this.analyser;
+  }
+
+  public getMasterGainNode(): GainNode | null {
+    return this.masterGain;
+  }
+
+  public getMediaStreamDestination(): MediaStreamAudioDestinationNode | null {
+    if (!this.ctx) return null;
+    if (!this.mediaStreamDest) {
+      this.mediaStreamDest = this.ctx.createMediaStreamDestination();
+      if (this.analyser) {
+        this.analyser.connect(this.mediaStreamDest);
+      } else if (this.masterGain) {
+        this.masterGain.connect(this.mediaStreamDest);
+      }
+    }
+    return this.mediaStreamDest;
   }
 
   public setFftSize(fftSize: number): void {

@@ -27,7 +27,8 @@ export const NeuralGenerator: React.FC<NeuralGeneratorProps> = ({
   bpm,
 }) => {
   const [prompt, setPrompt] = useState<string>('Hypnotic Cyber Techno with dark 303 resonant acid, sub rumble, and granular space void');
-  const [engineMode, setEngineMode] = useState<'HeartMuLa-Audio' | 'Gemini-Reasoning' | 'Hybrid-Neural'>('HeartMuLa-Audio');
+  const [engineMode, setEngineMode] = useState<'HeartMuLa-Audio' | 'Gemini-Reasoning' | 'Mistral-Studio-AI' | 'Hybrid-Neural'>('Mistral-Studio-AI');
+  const [preferredAiChatEngine, setPreferredAiChatEngine] = useState<'auto' | 'mistral' | 'gemini'>('mistral');
   const [selectedTags, setSelectedTags] = useState<string[]>(['Techno', 'Hypnotic', '303-Acid', 'Granular-Void']);
   const [bars, setBars] = useState<number>(32);
   const [keyScale, setKeyScale] = useState<string>('F minor');
@@ -37,7 +38,8 @@ export const NeuralGenerator: React.FC<NeuralGeneratorProps> = ({
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [generationResult, setGenerationResult] = useState<NeuralStemResponse | null>(null);
   const [terminalLogs, setTerminalLogs] = useState<string[]>([
-    '[System-Audio Daemon] Initialized HeartMuLa-oss-3B tensor pipeline.',
+    '[System-Audio Daemon] Initialized Multi-Model Neural Pipeline (Mistral Studio + Gemini + HeartMuLa).',
+    '[Mistral Studio API] Configured for mistral-large-latest blueprint reasoning.',
     '[HeartCodec] Ready for 12.5 Hz tokenization stream at 44.1 kHz.',
   ]);
 
@@ -157,10 +159,17 @@ export const NeuralGenerator: React.FC<NeuralGeneratorProps> = ({
           userQuestion: q,
           currentBpm: bpm,
           trackCount: tracks.length,
+          preferredEngine: preferredAiChatEngine,
         }),
       });
       const data = await res.json();
-      setChatMessages((prev) => [...prev, { sender: 'ai', text: data.reply || 'Check envelope modulation depth.' }]);
+      setChatMessages((prev) => [
+        ...prev,
+        {
+          sender: 'ai',
+          text: data.reply || 'Check envelope modulation depth.',
+        },
+      ]);
     } catch (err: any) {
       setChatMessages((prev) => [
         ...prev,
@@ -183,23 +192,25 @@ export const NeuralGenerator: React.FC<NeuralGeneratorProps> = ({
             </h2>
           </div>
           <p className="text-xs text-slate-400 font-mono mt-0.5">
-            HeartMuLa 3B Neural Audio Model + Gemini-3.7-Flash Reasoning Engine
+            Mistral Studio Large + Gemini-3.7-Flash + HeartMuLa 3B Neural Audio Model
           </p>
         </div>
 
         {/* Engine Mode Tabs */}
-        <div className="flex items-center bg-[#05070a] p-1 rounded-xl border border-[#1a2333]">
-          {(['HeartMuLa-Audio', 'Gemini-Reasoning', 'Hybrid-Neural'] as const).map((mode) => (
+        <div className="flex flex-wrap items-center bg-[#05070a] p-1 rounded-xl border border-[#1a2333] gap-1">
+          {(['Mistral-Studio-AI', 'Gemini-Reasoning', 'HeartMuLa-Audio', 'Hybrid-Neural'] as const).map((mode) => (
             <button
               key={mode}
               onClick={() => setEngineMode(mode)}
               className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition ${
                 engineMode === mode
-                  ? 'bg-amber-500 text-black shadow-md'
+                  ? mode === 'Mistral-Studio-AI'
+                    ? 'bg-amber-500 text-black shadow-md'
+                    : 'bg-cyan-500 text-black shadow-md'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              {mode}
+              {mode === 'Mistral-Studio-AI' ? 'Mistral Studio (Large)' : mode}
             </button>
           ))}
         </div>

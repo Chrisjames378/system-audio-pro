@@ -1,5 +1,8 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { ModalView } from '../types';
+import { HeaderVisualizer } from './HeaderVisualizer';
+import { LoopbackRecordingModal } from './LoopbackRecordingModal';
+import { loopbackRecorder } from '../audio/loopbackRecorder';
 import { 
   Sliders, 
   Cpu, 
@@ -14,7 +17,8 @@ import {
   Volume2, 
   Radio, 
   Flame,
-  Download
+  Download,
+  Circle
 } from 'lucide-react';
 
 interface HeaderProps {
@@ -58,6 +62,31 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleMidiModal,
   isMidiConnected,
 }) => {
+  const [isLoopbackModalOpen, setIsLoopbackModalOpen] = useState<boolean>(false);
+  const [recStatus, setRecStatus] = useState(loopbackRecorder.getStatus());
+
+  useEffect(() => {
+    const unsub = loopbackRecorder.subscribe(() => {
+      setRecStatus(loopbackRecorder.getStatus());
+    });
+    return unsub;
+  }, []);
+
+  const handleQuickLoopbackToggle = async () => {
+    if (recStatus.isRecording) {
+      await loopbackRecorder.stop();
+      setIsLoopbackModalOpen(true);
+    } else {
+      if (!isEngineOnline) {
+        onInitEngine();
+      }
+      if (!isPlaying) {
+        onTogglePlay();
+      }
+      await loopbackRecorder.start();
+    }
+  };
+
   const navItems: Array<{ id: ModalView; label: string; icon: React.ReactNode; badge?: string; color: string }> = [
     { id: 'daw', label: 'DAW Timeline', icon: <Sliders className="w-4 h-4" />, color: 'text-cyan-400', badge: '32-BAR' },
     { id: 'neural-generator', label: 'Neural Generator', icon: <Sparkles className="w-4 h-4" />, color: 'text-amber-400', badge: 'HEARTMULA' },
@@ -147,6 +176,32 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           </div>
 
+          {/* Loopback Internal Audio Record Button */}
+          <div className="flex items-center gap-1">
+            <button
+              id="loopback-record-btn"
+              onClick={handleQuickLoopbackToggle}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all border ${
+                recStatus.isRecording
+                  ? 'bg-rose-600 text-white border-rose-400 shadow-[0_0_15px_rgba(244,63,94,0.6)] animate-pulse'
+                  : 'bg-slate-900 hover:bg-slate-800 text-rose-400 border-rose-900/60'
+              }`}
+              title="Internal Loopback Recorder: Capture digital audio output directly with zero room noise"
+            >
+              <Circle className={`w-3 h-3 ${recStatus.isRecording ? 'fill-white' : 'fill-rose-500 text-rose-500'}`} />
+              <span>{recStatus.isRecording ? `${recStatus.durationSec.toFixed(1)}s REC` : 'REC'}</span>
+            </button>
+
+            <button
+              id="loopback-manager-btn"
+              onClick={() => setIsLoopbackModalOpen(true)}
+              className="px-2 py-1.5 rounded-lg bg-slate-900 text-slate-400 hover:text-white text-xs font-mono border border-slate-800"
+              title="Open Internal Audio Clips Manager"
+            >
+              CLIPS ({recStatus.clipCount})
+            </button>
+          </div>
+
           {/* BPM Tempo Control */}
           <div className="flex items-center gap-2 px-2.5 py-1 bg-[#0c1017] rounded-lg border border-[#1a2333]">
             <span className="text-[10px] font-mono text-slate-400 uppercase">TEMPO</span>
@@ -169,6 +224,14 @@ export const Header: React.FC<HeaderProps> = ({
             </span>
             <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
           </div>
+
+          {/* Real-time Header Output Audio Visualizer */}
+          <HeaderVisualizer
+            isPlaying={isPlaying}
+            isEngineOnline={isEngineOnline}
+            width={140}
+            height={28}
+          />
 
           {/* Master Volume */}
           <div className="flex items-center gap-2 px-2.5 py-1 bg-[#0c1017] rounded-lg border border-[#1a2333]">
@@ -253,6 +316,14 @@ export const Header: React.FC<HeaderProps> = ({
           );
         })}
       </nav>
+
+      {/* Internal Audio Loopback Recording Modal */}
+      <LoopbackRecordingModal
+        isOpen={isLoopbackModalOpen}
+        onClose={() => setIsLoopbackModalOpen(false)}
+        isPlaying={isPlaying}
+        onTogglePlay={onTogglePlay}
+      />
     </header>
   );
 };

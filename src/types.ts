@@ -20,6 +20,8 @@ export interface StemTrack {
   sendDelay: number;
   pattern: boolean[]; // 16 or 32 steps
   pitchPattern?: number[]; // semitone offsets
+  volumeAutomation?: number[]; // 32-step normalized volume gain curve (0.0 to 1.0)
+  automationActive?: boolean;
   synthParams: {
     cutoff: number;
     resonance: number;
@@ -29,9 +31,20 @@ export interface StemTrack {
   };
 }
 
+export interface LoopbackRecordingClip {
+  id: string;
+  title: string;
+  timestamp: string;
+  durationSec: number;
+  mimeType: string;
+  blob: Blob;
+  url: string;
+  fileSizeKb: number;
+}
+
 export interface NeuralStemRequest {
   prompt: string;
-  engine_mode: 'HeartMuLa-Audio' | 'Gemini-Reasoning' | 'Hybrid-Neural';
+  engine_mode: 'HeartMuLa-Audio' | 'Gemini-Reasoning' | 'Mistral-Studio-AI' | 'Hybrid-Neural';
   bpm: number;
   bars: number;
   genreTags: string[];

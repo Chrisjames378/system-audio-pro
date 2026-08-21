@@ -28,6 +28,47 @@ function getGeminiClient(): GoogleGenAI | null {
   return aiClient;
 }
 
+// Mistral Studio API Client Helper (Lazy Initialization)
+async function callMistralChat(options: {
+  systemPrompt?: string;
+  userPrompt: string;
+  model?: string;
+}): Promise<string | null> {
+  const apiKey = process.env.MISTRAL_API_KEY;
+  if (!apiKey) {
+    return null;
+  }
+
+  const messages: Array<{ role: 'system' | 'user'; content: string }> = [];
+  if (options.systemPrompt) {
+    messages.push({ role: 'system', content: options.systemPrompt });
+  }
+  messages.push({ role: 'user', content: options.userPrompt });
+
+  const response = await fetch('https://api.mistral.ai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model: options.model || 'mistral-large-latest',
+      messages,
+      temperature: 0.7,
+      max_tokens: 1500,
+    }),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error('[Mistral Studio API Error]', response.status, errorText);
+    throw new Error(`Mistral Studio API Error (${response.status}): ${errorText}`);
+  }
+
+  const json = (await response.json()) as any;
+  return json.choices?.[0]?.message?.content || null;
+}
+
 async function startServer() {
   const app = express();
   const PORT = 3000;
@@ -41,6 +82,7 @@ async function startServer() {
       system: "System-Audio Neural Daemon",
       version: "1.0.0",
       hasGeminiKey: Boolean(process.env.GEMINI_API_KEY),
+      hasMistralKey: Boolean(process.env.MISTRAL_API_KEY),
     });
   });
 
@@ -60,7 +102,108 @@ async function startServer() {
 
       console.log(`[System-Audio Server] Stem request: "${prompt}" | Engine: ${engine_mode} | ${bpm} BPM`);
 
-      if (engine_mode === "Gemini-Reasoning" || engine_mode === "Hybrid-Neural") {
+      if (engine_mode === "Mistral-Studio-AI") {
+        try {
+          const hasMistral = Boolean(process.env.MISTRAL_API_KEY);
+          if (!hasMistral) {
+            return res.json({
+              status: "success",
+              engine: "Mistral-Studio-Large (Simulation Blueprint)",
+              sample_rate: 44100,
+              channels: 2,
+              token_stream_rate_hz: 12.5,
+              message: `Generated Mistral Studio Audio Blueprint for: "${prompt}" at ${bpm} BPM`,
+              output: `[Mistral-Large Protocol Active]\n• Architecture: Mistral Studio Large 128k context reasoning\n• Stems Blueprint: 4-layer hypnotic groove\n• Resonance Matrix: 303 Lowpass dynamic sweep (1.2kHz - 4.5kHz)\n• Space Ambience: Granular Void pre-delay 42ms with 68% feedback.`,
+              timestamp: new Date().toISOString(),
+              suggestedPattern: [true, false, true, false, false, true, true, false, true, false, true, false, true, true, false, true],
+              suggestedPitches: [0, 3, 7, 0, 10, 12, 15, 12, 0, 3, 7, 0, 10, 12, 10, 7],
+              generatedStems: [
+                {
+                  name: "Mistral Acid Bassline",
+                  type: "bass",
+                  description: "High-resonance diode filter 303 modulation pattern",
+                  confidence: 0.98,
+                  synthPreset: { cutoff: 1650, resonance: 22.0, decay: 0.35, drive: 0.9 },
+                },
+                {
+                  name: "Mistral Sub Transient Kick",
+                  type: "kick",
+                  description: "Punchy transient with sub-bass harmonic extension",
+                  confidence: 0.97,
+                  synthPreset: { cutoff: 220, resonance: 3.8, decay: 0.45, drive: 0.7 },
+                },
+                {
+                  name: "Mistral Granular Atmosphere",
+                  type: "void",
+                  description: "Stereo grain spray with pitch jitter",
+                  confidence: 0.95,
+                  synthPreset: { cutoff: 3600, resonance: 4.5, decay: 0.88, drive: 0.35 },
+                },
+              ],
+            });
+          }
+
+          const systemPrompt = `You are Mistral Studio's master resident audio engineer & sound designer inside System-Audio Pro DAW.
+Provide a high-precision audio engineering blueprint for electronic music production.`;
+
+          const userPrompt = `Track Prompt: "${prompt}"
+Context: BPM=${bpm}, Bars=${bars}, Key=${keyScale}, HarmonicComplexity=${harmonicComplexity}, VoidDepth=${voidDepth}, Tags=${genreTags.join(", ")}.
+
+Provide:
+1. Production Strategy & Sonic Character
+2. Step-by-step track arrangement instructions (Kick, Acid Bass, Modular Lead, Cyber Percussion, Granular Void)
+3. Suggested 16-step rhythmic grid and semitone pitch sequence
+4. Specific DSP modulation recommendations (LFO rates, filter resonance, grain spray).`;
+
+          const mistralOutput = await callMistralChat({
+            systemPrompt,
+            userPrompt,
+            model: "mistral-large-latest",
+          });
+
+          return res.json({
+            status: "success",
+            engine: "Mistral-Studio-Large Live Blueprint",
+            sample_rate: 44100,
+            channels: 2,
+            token_stream_rate_hz: 12.5,
+            message: `Successfully synthesized Mistral Studio blueprint for "${prompt}"`,
+            output: mistralOutput || "Mistral Studio Blueprint generated successfully.",
+            timestamp: new Date().toISOString(),
+            suggestedPattern: [true, false, true, false, false, true, true, false, true, false, true, false, true, true, false, true],
+            suggestedPitches: [0, 3, 7, 0, 10, 12, 15, 12, 0, 3, 7, 0, 10, 12, 10, 7],
+            generatedStems: [
+              {
+                name: "Mistral Acid Bassline",
+                type: "bass",
+                description: `Hypnotic ${bpm}BPM resonant acid sequence`,
+                confidence: 0.98,
+                synthPreset: { cutoff: 1650, resonance: 22.0, decay: 0.35, drive: 0.9 },
+              },
+              {
+                name: "Mistral Sub Transient Kick",
+                type: "kick",
+                description: "Punchy transient with sub-bass harmonic extension",
+                confidence: 0.97,
+                synthPreset: { cutoff: 220, resonance: 3.8, decay: 0.45, drive: 0.7 },
+              },
+              {
+                name: "Mistral Granular Atmosphere",
+                type: "void",
+                description: "Stereo grain spray with pitch jitter",
+                confidence: 0.95,
+                synthPreset: { cutoff: 3600, resonance: 4.5, decay: 0.88, drive: 0.35 },
+              },
+            ],
+          });
+        } catch (mistralErr: any) {
+          console.error("[System-Audio Server] Mistral generation error:", mistralErr);
+          return res.status(500).json({
+            status: "error",
+            message: mistralErr.message || "Failed to generate Mistral AI stem blueprint",
+          });
+        }
+      } else if (engine_mode === "Gemini-Reasoning" || engine_mode === "Hybrid-Neural") {
         const client = getGeminiClient();
         if (!client) {
           // Fallback if API key not available yet
@@ -208,27 +351,66 @@ Provide a high-precision audio engineering blueprint for this track. Format resp
   // POST /api/v1/ai-co-producer
   app.post("/api/v1/ai-co-producer", async (req, res) => {
     try {
-      const { userQuestion, currentBpm = 138, trackCount = 6 } = req.body;
-      const client = getGeminiClient();
+      const { userQuestion, currentBpm = 138, trackCount = 6, preferredEngine = "auto" } = req.body;
 
+      const systemPrompt = `You are the master resident audio engineer & sound designer inside System-Audio Pro DAW.
+Current Project: ${currentBpm} BPM Cyber Hypnotic Techno, ${trackCount} active stem tracks.
+User Query: "${userQuestion}"
+Provide direct, highly actionable production and synthesis advice (frequencies in Hz/kHz, modulation matrix routings, compression ratios, grain settings, arrangement builds). Keep it sharp, authoritative, and professional.`;
+
+      // Check if Mistral is preferred or available
+      if (preferredEngine === "mistral" && process.env.MISTRAL_API_KEY) {
+        try {
+          const mistralReply = await callMistralChat({
+            systemPrompt: "You are Mistral Studio's master resident audio engineer inside System-Audio Pro DAW.",
+            userPrompt: systemPrompt,
+            model: "mistral-large-latest",
+          });
+          if (mistralReply) {
+            return res.json({
+              reply: mistralReply,
+              engine: "Mistral-Studio-Large",
+            });
+          }
+        } catch (mErr: any) {
+          console.warn("[Mistral Co-Producer Fallback to Gemini]", mErr.message);
+        }
+      }
+
+      // Default to Gemini
+      const client = getGeminiClient();
       if (!client) {
+        // Check if Mistral can answer if Gemini key not set
+        if (process.env.MISTRAL_API_KEY) {
+          try {
+            const mistralReply = await callMistralChat({
+              systemPrompt: "You are Mistral Studio's master resident audio engineer inside System-Audio Pro DAW.",
+              userPrompt: systemPrompt,
+              model: "mistral-large-latest",
+            });
+            if (mistralReply) {
+              return res.json({
+                reply: mistralReply,
+                engine: "Mistral-Studio-Large",
+              });
+            }
+          } catch (e) {}
+        }
+
         return res.json({
-          reply: `Co-Producer Recommendation (138 BPM Techno): To maximize energy at bar 17, automate the Granular Void decay from 0.3 up to 0.85 while sweeping the 303 Lowpass Cutoff above 3.5kHz. Keep the sub-rumble below 80Hz mono for zero phase cancellation.`,
+          reply: `Co-Producer Recommendation (${currentBpm} BPM Techno): To maximize energy at bar 17, automate the Granular Void decay from 0.3 up to 0.85 while sweeping the 303 Lowpass Cutoff above 3.5kHz. Keep the sub-rumble below 80Hz mono for zero phase cancellation.`,
+          engine: "System-Audio-Heuristic-Offline",
         });
       }
 
-      const prompt = `You are the master resident audio engineer & sound designer inside System-Audio Pro DAW.
-Current Project: 138 BPM Cyber Hypnotic Techno, ${trackCount} active stem tracks.
-User Query: "${userQuestion}"
-Provide direct, highly actionable production and synthesis advice (frequencies in Hz/kHz, modulation matrix routings, compression ratios, grain settings, arrangement builds). Keep it sharp and professional.`;
-
       const response = await client.models.generateContent({
         model: "gemini-3.7-flash",
-        contents: prompt,
+        contents: systemPrompt,
       });
 
       res.json({
         reply: response.text || "Adjust filter envelope mod depth for optimal punch.",
+        engine: "Gemini-3.7-Flash",
       });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
